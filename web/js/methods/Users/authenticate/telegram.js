@@ -150,7 +150,8 @@ Q.exports(function (Users, priv) {
 		if (!capability) {
 			console.warn("Users.authenticate: Telegram missing capability for Users/authenticate action in " + Q.info.app);
 			if (typeof onCancel === 'function') {
-				onCancel(err, options);
+				// `err` was never in scope here
+				onCancel("Users.authenticate: no Telegram intent capability", options);
 			}
 			return false;
 		}

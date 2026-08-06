@@ -340,10 +340,6 @@ class Telegram_Bot //extends Base_Telegram_Bot
             $text = Q_Markdown::cleanup($text);
         }
         $options['text'] = $text;
-        if (isset($options['reply_markup'])
-        and is_array($options['reply_markup'])) {
-            $options['reply_markup'] = json_encode($options['reply_markup'], true);
-        }
         return self::api($appId, "sendMessage", $options);
     }
 
@@ -2178,10 +2174,6 @@ class Telegram_Bot //extends Base_Telegram_Bot
      * @return {array|bool} Message on success, or True if inline
      */
     static function editMessageReplyMarkup($appId, array $params) {
-        if (isset($options['reply_markup'])
-        and is_array($options['reply_markup'])) {
-            $options['reply_markup'] = json_encode($options['reply_markup'], true);
-        }
         return self::api($appId, 'editMessageReplyMarkup', $params);
     }
 
@@ -2352,6 +2344,15 @@ class Telegram_Bot //extends Base_Telegram_Bot
      */
     static function api($appId, $methodName, array $params, $headers = array())
     {
+        // reply_markup is documented as "A JSON-serialized object". Normalize it
+        // here, once, for every method -- it used to be done per-method, in only
+        // two of the ~20 methods that accept it, and one of those two tested the
+        // wrong variable so it never ran at all.
+        // Callers may still pass a pre-encoded string; that passes through as-is.
+        if (isset($params['reply_markup'])
+        and is_array($params['reply_markup'])) {
+            $params['reply_markup'] = Q::json_encode($params['reply_markup']);
+        }
         $endpoint = self::endpoint($appId, $methodName);
         //$data = http_build_query($params);
         if (empty($headers)) {

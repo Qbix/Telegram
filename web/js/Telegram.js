@@ -14,8 +14,9 @@ Q.onInit.add(function _Telegram_autoDetect() {
 	Q.addScript('https://telegram.org/js/telegram-web-app.js?59', function () {
 		var Telegram = window.Telegram;
 		try {
-			Telegram.WebApp.ready();
-
+			// ready() must come AFTER the guard: if telegram-web-app.js was
+			// blocked or failed to load, calling it throws, the outer catch
+			// swallows it, and the intent below never gets provisioned.
 			if (!Telegram || !Telegram.WebApp || !Telegram.WebApp.initData) {
 				// we are not in a mini-app, may as well provision an intent now
 				Q.Users.Intent.provision('Users/authenticate', 'telegram', Q.info.app);
@@ -45,6 +46,7 @@ Q.onInit.add(function _Telegram_autoDetect() {
 					console.log('[Telegram] Auto-detected Telegram WebApp context, xid=' + unsafe.user.id);
 				}
 
+				Telegram.WebApp.ready();
 				Q.handle(Q.Telegram.onWebAppContext, Telegram, [unsafe]);
 			}
 		} catch (e) {

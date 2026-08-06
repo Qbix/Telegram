@@ -43,8 +43,16 @@ class Telegram_Dispatcher
 		self::$startedDispatch = true;
 		self::$update = $update;
 
-		if (!empty(Telegram_Dispatcher::$update['message']['from'])) {
-			Telegram::$user = Telegram_Dispatcher::$update['message']['from'];
+		// Users_ExternalFrom_Telegram::authenticate() reads Telegram::$user['id'],
+		// so anything that should authenticate has to populate it here. Only
+		// message.from was handled, which meant a callback_query authenticated
+		// to nobody -- doAuthentication() returned true, Users::loggedInUser()
+		// stayed null, and every invite button press fell through.
+		foreach (array('message', 'callback_query') as $_k) {
+			if (!empty(Telegram_Dispatcher::$update[$_k]['from'])) {
+				Telegram::$user = Telegram_Dispatcher::$update[$_k]['from'];
+				break;
+			}
 		}
 
         if (empty($update)) {
@@ -79,7 +87,11 @@ class Telegram_Dispatcher
             }
 			// Potentially authenticate the Telegram user
 			// and even create a native user account corresponding to them
-			$authenticated = ($updateType === 'message')
+			// callback_query carries a "from" just like message does, and the
+			// invite Accept/Decline buttons need a logged-in user. Without it
+			// here, Users::loggedInUser() is null in the callback_query handler
+			// and every button press fell through to "tap the link again".
+			$authenticated = in_array($updateType, array('message', 'callback_query'))
 				? self::doAuthentication($appId, $update)
 				: null;
             if (!isset(self::$skip['Telegram/objects'])) {
@@ -151,6 +163,21 @@ class Telegram_Dispatcher
 	 */
 	protected static function doAuthentication($appId, $update)
 	{
+		// A callback_query (an inline-keyboard button press) carries its own
+		// "from" and no text. It still needs a session, or handlers for it see
+		// Users::loggedInUser() === null -- which is why the invite
+		// Accept/Decline buttons did nothing. Authenticate and return; there is
+		// no /start param to parse on this path.
+		if (!empty($update['callback_query']['from']['id'])) {
+			$deterministicId = Telegram::sessionId(
+				$appId, $update['callback_query']['from']['id']
+			);
+			Q_Session::start(false, $deterministicId, 'internal', array(
+				'temporary' => true // cookies aren't persisted anyway
+			));
+			Users::authenticate('telegram', $appId);
+			return true;
+		}
 		if (empty($update['message']['from']['id'])) {
 			return false;
 		}

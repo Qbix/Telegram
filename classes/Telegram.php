@@ -283,6 +283,57 @@ abstract class Telegram extends Base_Telegram
 	}
 
 	/**
+	 * Renders the same payload the web invite dialog shows -- who invited you,
+	 * what to, which roles, any discount -- as HTML for a Telegram message.
+	 * Keeps bot-only consent informationally equivalent to the web dialog, so
+	 * a bot without a Mini App doesn't have to auto-accept on the user's behalf.
+	 * @method inviteConsentText
+	 * @static
+	 * @param {Streams_Invite} $invite
+	 * @param {Streams_Stream} $stream
+	 * @param {Users_User} $user
+	 * @return {string}
+	 */
+	static function inviteConsentText($invite, $stream, $user)
+	{
+		$data = Streams_Invite::dialogData($invite, $stream, $user);
+		if (!$data) {
+			return '';
+		}
+		$lines = array();
+		$inviterName = Q::ifset($data, 'invitingUser', 'displayName', '');
+		$inviterText = Q::ifset($data, 'invitingUser', 'text', '');
+		if ($inviterName) {
+			$lines[] = '<b>'.Q_Html::text($inviterName).'</b> '
+				. Q_Html::text($inviterText);
+		}
+		$lines[] = '<b>'.Q_Html::text($stream->title).'</b>';
+		if ($d = Q::ifset($data, 'discount', 'description', null)) {
+			$lines[] = Q_Html::text($d);
+		}
+		if ($roles = Q::ifset($data, 'roles', array())) {
+			$lines[] = Q_Html::text(Q::ifset($data, 'rolesPrompt', 'Roles offered:'));
+			foreach ($roles as $role) {
+				$lines[] = "\xe2\x80\xa2 " . Q_Html::text(Q::ifset($role, 'title', ''));
+			}
+		}
+		// participant roles are a separate vocabulary from community labels and
+		// arrive under their own key -- without this the bot silently omitted
+		// roles the invite was actually offering
+		if ($proles = Q::ifset($data, 'participantRoles', array())) {
+			$lines[] = Q_Html::text(Q::ifset(
+				$data, 'participantRolesPrompt', 'Your role:'
+			));
+			foreach ($proles as $role) {
+				$emoji = Q::ifset($role, 'emoji', '');
+				$lines[] = ($emoji ? $emoji . ' ' : "\xe2\x80\xa2 ")
+					. Q_Html::text(Q::ifset($role, 'title', ''));
+			}
+		}
+		return implode("\n", $lines);
+	}
+
+	/**
 	 * This is set by Telegram_Dispatcher when processing an update
 	 * or by Users_ExternalFrom_Telegram::authenticate
 	 * @property {array} $user The Telegram user data

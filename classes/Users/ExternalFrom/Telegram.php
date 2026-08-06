@@ -37,8 +37,12 @@ class Users_ExternalFrom_Telegram extends Users_ExternalFrom implements Users_Ex
 				Telegram::$user = Q::json_decode($data['user'], true);
 				if (empty(Telegram::$startParam)) {
 					// try to get start param from auth payload
-					if (!empty($data['start_param']) && Q::startsWith($data['start_param'], 'intent-')) {
-						Telegram::$startParam = $data['start_param'];
+					$sp = Q::ifset($data, 'start_param', '');
+					// 'invite-' was silently dropped here, so Mini App invites
+					// never reached the invite branch below at all
+					if ($sp && (Q::startsWith($sp, 'intent-')
+					or Q::startsWith($sp, 'invite-'))) {
+						Telegram::$startParam = $sp;
 					}
 				}
 			} else if ($cookie = Q::ifset($_COOKIE, "tgsr_$appId", '')) {
@@ -88,12 +92,14 @@ class Users_ExternalFrom_Telegram extends Users_ExternalFrom implements Users_Ex
 				}
 			} else if ($type === 'invite') {
 				if ($invite = Streams_Invite::fromToken($token)) {
-					// accept invite and autosubscribe if first time and possible
-					$invite->accept(array(
-						'access' => true,
-						'subscribe' => true
-					));
-					$_SESSION['Streams']['invite'] = $invite->fields;
+					// Park the token; do NOT accept here. Users::setLoggedInUser
+					// has not run yet, so Streams_Invite::accept() would call
+					// Users::loggedInUser(true) and throw for a general invite
+					// (userId ''). Streams_after_Users_setLoggedInUser picks
+					// this up once there is a user, and applies the shared
+					// shouldAutoAccept() decision.
+					$_SESSION['Streams']['inviteFollowedToken'] = $invite->token;
+					Streams_Invite::$followed = $invite;
 				}
 			}
 		}
