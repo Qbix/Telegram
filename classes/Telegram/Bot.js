@@ -119,7 +119,7 @@ Telegram.Bot = {
 		};
 
 		return Q.promisify(function (cb) {
-			Q.Utils.post(endpoint, data, null, ua, headers, function (err, body) {
+			Q.Utils.post(endpoint, data, ua, headers, function (err, body) {
 				if (err) return cb(err);
 
 				var result;
