@@ -38,6 +38,7 @@ function Telegram_after_Telegram_log($params)
 	$fallback = Telegram::name($chat);
 	$streamName = "Telegram/chat/$chatId";
 
+	$results = array();
 	$stream = Streams_Stream::fetchOrCreate($publisherId, $publisherId, $streamName, array(
 		'skipAccess' => true,
 		'fields' => array(
@@ -47,7 +48,7 @@ function Telegram_after_Telegram_log($params)
 		)
 	), $results);
 
-	if ($results['created'] and $chat['id'] === $xid) {
+	if (!empty($results['created']) and $chat['id'] === $xid) {
 		Streams_Access::insert(array(
 			'publisherId' => $stream->publisherId,
 			'streamName' => $stream->name,
@@ -60,10 +61,10 @@ function Telegram_after_Telegram_log($params)
 		))->execute();
 	}
 	
-	if ($results['created']) {
+	if (!empty($results['created'])) {
 		// update the icon of the chat, if any
 		if ($icon = Telegram::chatIcon($appId, $chatId)) {
-			Streams::importIcon($stream, $icon);
+			$stream->importIcon($icon);
 		}
 	}
 
@@ -108,7 +109,7 @@ function Telegram_after_Telegram_log($params)
 		// no need to subscribe, because telegram already delivers notifications
 		$stream->join(array('userId' => $user->id, 'noVisit' => true, 'skipAccess' => true));
 
-		$stream->post($authorUser->id, array(
+		$stream->post($user->id, array(
 			'type' => 'Streams/chat/message',
 			'content' => $content,
 			'instructions' => $instructions
