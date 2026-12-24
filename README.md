@@ -70,6 +70,14 @@ The `/start` command parameter supports two formats: `intent-{token}` (accepts a
 
 `Telegram/chats` — category of Telegram chats the user participates in. User field mappings: `Streams/user/username` ← telegram username, `Streams/user/firstName` ← first_name, `Streams/user/lastName` ← last_name, `Streams/greeting/{communityId}` ← bio.
 
+### Delivery of notifications
+
+A person who connected a Telegram account (a `Users_ExternalFrom_Telegram` row) can be told of a message in Telegram. The Streams node server tries the destinations of a delivery rule in order, `Streams/rules/deliver/default` and the others, and `telegram` is one of the names it knows. An app puts it first with `{"prepend": ["telegram"]}` on `default`, `invited` and `mentioned`. The destination counts as reached only if the Bot API accepted the message. If the person blocked the bot, the next destination, such as the email, gets it.
+
+### Linking an account
+
+`Users_ExternalFrom_Telegram::authenticate` accepts an intent from `/start intent-<token>`. The intent was made on the web by a logged-in person, and accepting it attaches the Telegram account to that person. An intent works once: a link that is already complete is ignored, and the person who pressed it is treated as having sent a plain `/start`.
+
 ## Configuration
 
 ```json
@@ -86,9 +94,14 @@ The `/start` command parameter supports two formats: `intent-{token}` (accepts a
         }
     },
     "Telegram": {
+        "bot": {
+            "apiUrl": "https://api.telegram.org"
+        },
         "syndicate": {
             "chatTypes": { "private": false, "group": true, "supergroup": true, "channel": true }
         }
     }
 }
 ```
+
+`Telegram/bot/apiUrl` is where the Bot API is. It is the Telegram server unless you run a Bot API server of your own, or a mock in a test.

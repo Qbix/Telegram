@@ -81,7 +81,13 @@ class Users_ExternalFrom_Telegram extends Users_ExternalFrom implements Users_Ex
 			$type = $parts[0];
 			$token = $parts[1];
 			if ($type === 'intent') {
-				if (Users::$intent = Users_Intent::fromToken($token)) {
+				Users::$intent = Users_Intent::fromToken($token);
+				if (Users::$intent and Users::$intent->completedTime) {
+					// A link works once. The person it was made for, who was logged in where it was made,
+					// is the one who pressed Start. Whoever opens it again must not be put in their place.
+					Users::$intent = null;
+				}
+				if (Users::$intent) {
 					Users::$intent->accept(); // may set logged-in user from original session
 					// authenticate user from intent
 					$content = Users::$intent->get('sessionContent', null);

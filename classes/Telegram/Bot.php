@@ -1070,7 +1070,7 @@ class Telegram_Bot //extends Base_Telegram_Bot
         $response = self::api($appId, 'getFile', compact('file_id'));
         $info = $response['result'];
         $token = self::tokenFromConfig($appId);
-        return "https://api.telegram.org/file/bot$token/" . $info['file_path'];
+        return self::apiUrl() . "/file/bot$token/" . $info['file_path'];
     }
     
     /**
@@ -2319,6 +2319,20 @@ class Telegram_Bot //extends Base_Telegram_Bot
     }
     
     /**
+     * The base URL of the Bot API. It is https://api.telegram.org unless the config
+     * Telegram/bot/apiUrl names another, such as a Bot API server that you run yourself.
+     * @method apiUrl
+     * @static
+     * @return {string} without a trailing slash
+     */
+    static function apiUrl()
+    {
+        return rtrim(Q_Config::get(
+            'Telegram', 'bot', 'apiUrl', 'https://api.telegram.org'
+        ), '/');
+    }
+
+    /**
      * Calculate an endpoint for calling methods
      * @method endpoint
      * @static
@@ -2328,7 +2342,7 @@ class Telegram_Bot //extends Base_Telegram_Bot
     private static function endpoint($appId, $methodName) 
     {
         $token = self::tokenFromConfig($appId);
-        return  "https://api.telegram.org/bot$token/$methodName";
+        return self::apiUrl() . "/bot$token/$methodName";
     }
     
     /**

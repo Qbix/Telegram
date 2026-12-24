@@ -164,10 +164,14 @@ $botUser = Telegram_Bot::getUser($appId);
 // Handles: forbidden/blocked/deactivated (rejected=true)
 //          429/rate-limited (rateLimited=true)
 
-// Notification delivery rules configured in plugin.json:
-// Streams.rules.deliver.prepend = "telegram"
-// Streams.rules.invited.prepend = "telegram"
-// Streams.rules.mentioned.prepend = "telegram"
+// The Streams node server tries the destinations of Streams/rules/deliver/<rule> in order and stops at the first
+// that works. A destination works only if the Bot API accepted the message, so a person who blocked the bot is
+// passed to the next one. Put telegram first in the app's config:
+//   "Streams": {"rules": {"deliver": {
+//       "default": {"prepend": ["telegram"]}, "invited": {"prepend": ["telegram"]}, "mentioned": {"prepend": ["telegram"]}
+//   }}}
+// The Streams.rules entries in this plugin's own plugin.json are not at these paths and do nothing.
+// Telegram/bot/apiUrl is the Bot API server, in PHP and in node. Point it at a mock in a test.
 ```
 
 ---
@@ -180,4 +184,5 @@ $botUser = Telegram_Bot::getUser($appId);
 | Calling `sendMessage` with unescaped MarkdownV2 | Use `Q_Markdown::cleanup()` or pass `'parse_mode' => 'HTML'` |
 | Setting webhook without `secret_token` | Always pass `Telegram::secretToken($appId)` for security |
 | Creating Telegram users with app-specific appId | Telegram xids are global; use `telegram_all` (handled by `futureUser()`) |
+| Sharing an `intent-` link and expecting it to be good for more than one person | A link works once; make a new intent for each person |
 | Trying to send to a user who blocked the bot | Check for `$e->rejected = true` in the exception handler |

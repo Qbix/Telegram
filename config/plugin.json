@@ -95,6 +95,9 @@
 		}
 	},
 	"Telegram": {
+		"bot": {
+			"apiUrl": "https://api.telegram.org" /* or a Bot API server of your own */
+		},
 		"syndicate": {
 			"chatTypes": {
 				"private": false,

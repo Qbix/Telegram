@@ -23,7 +23,7 @@ Telegram.Bot = {
 	 * @throws {Error} If bot token is missing or invalid	
 	 */
 	getMyInfo: function (appId) {
-		var info = Q.Users.appInfo("telegram", appId, true).appInfo;
+		var info = Q.require("Users").appInfo("telegram", appId).appInfo;
 		var id = Q.getObject("botId", info, null);
 		if (!id) {
 			var token = Q.getObject("token", info, null);
@@ -48,7 +48,7 @@ Telegram.Bot = {
 	 * @throws {Error} If bot token is missing or invalid
 	 */
 	tokenFromConfig: function (appId) {
-		var info = Q.Users.appInfo("telegram", appId, true).appInfo;
+		var info = Q.require("Users").appInfo("telegram", appId).appInfo;
 		var token = Q.getObject("token", info);
 		if (!token) {
 			var fallback = Q.getObject("Users.apps.telegram.*.appIdForAuth", Q.Config.get());
@@ -56,7 +56,7 @@ Telegram.Bot = {
 				var apps = Q.getObject("Users.apps.telegram", Q.Config.get(), {});
 				for (var k in apps) {
 					if (k !== "*") {
-						var info2 = Q.Users.appInfo("telegram", k, true).appInfo;
+						var info2 = Q.require("Users").appInfo("telegram", k).appInfo;
 						token = Q.getObject("token", info2);
 						if (token) break;
 					}
@@ -92,7 +92,8 @@ Telegram.Bot = {
 	 */
 	endpoint: function (appId, methodName) {
 		var token = Telegram.Bot.tokenFromConfig(appId);
-		return "https://api.telegram.org/bot" + token + "/" + methodName;
+		var apiUrl = Q.Config.get(['Telegram', 'bot', 'apiUrl'], 'https://api.telegram.org');
+		return apiUrl.replace(/\/+$/, '') + "/bot" + token + "/" + methodName;
 	},
 
 	/**
@@ -118,25 +119,30 @@ Telegram.Bot = {
 			"User-Agent": ua
 		};
 
-		return Q.promisify(function (cb) {
-			Q.Utils.post(endpoint, data, ua, headers, function (err, body) {
-				if (err) return cb(err);
+		// Q.Utils.post() puts the data in the query string, and the Bot API wants it as the body
+		return new Promise(function (resolve, reject) {
+			require('request').post({
+				url: endpoint,
+				body: data,
+				headers: headers,
+				timeout: 30000
+			}, function (err, res, body) {
+				if (err) return reject(err);
 
 				var result;
 				try {
 					result = JSON.parse(body);
 				} catch (e) {
-					return cb(e);
+					return reject(new Error("Telegram API did not answer with JSON (HTTP " + res.statusCode + ")"));
 				}
 
 				if (!result.ok) {
-					return cb(new Error("Telegram API error: " + body));
+					return reject(new Error("Telegram API error: " + body));
 				}
 
-				cb(null, result);
+				resolve(result);
 			});
 		});
-
 	},
 
 	/**
@@ -248,3 +254,5 @@ Telegram.Bot = {
 		return Telegram.Bot.api(appId, "answerCallbackQuery", params);
 	}
 };
+
+module.exports = Telegram.Bot;
